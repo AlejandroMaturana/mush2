@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { setAccessToken, clearAccessToken, getAccessToken } from '../../shared/api/tokenStore'
+import { refreshSession } from '../../shared/api/axiosInstance'
 import { logout as apiLogout } from '../../features/auth/api/auth'
 
 const AuthContext = createContext(null)
@@ -28,6 +29,14 @@ export function AuthProvider({ children }) {
   }, [])
 
   const getToken = useCallback(() => getAccessToken(), [])
+
+  // After a reload the access token (memory) is gone but the httpOnly refresh
+  // cookie survives. Restore the session up front instead of letting the first
+  // protected request fail and risking a spurious logout.
+  useEffect(() => {
+    if (!user || getAccessToken()) return
+    refreshSession().catch(() => {})
+  }, [user])
 
   return (
     <AuthContext.Provider value={{ user, login, logout, getToken }}>

@@ -68,6 +68,41 @@ describe('axiosInstance (ISSUE-029: refresh por cookie httpOnly, sin JWT en loca
     expect(callCount).toBe(2);
   });
 
+  it('tras reload (sin access token en memoria) restaura la sesión por cookie en el primer 401', async () => {
+    let refreshCalls = 0;
+    let firstProtected = true;
+    installAdapter((config) => {
+      if (config.url === '/auth/refresh') {
+        refreshCalls += 1;
+        return { data: { token: { accessToken: 'fresh-token' } }, status: 200 };
+      }
+      if (firstProtected) {
+        firstProtected = false;
+        throw axiosError(401, { error: 'Autenticación requerida' }, config);
+      }
+      return { data: { ok: true }, status: 200 };
+    });
+
+    const res = await client.get('/devices');
+    expect(res.status).toBe(200);
+    expect(refreshCalls).toBe(1);
+    expect(getAccessToken()).toBe('fresh-token');
+  });
+
+  it('un 401 de /auth/login NO intenta refrescar la sesión', async () => {
+    let refreshCalls = 0;
+    installAdapter((config) => {
+      if (config.url === '/auth/refresh') {
+        refreshCalls += 1;
+        return { data: { token: { accessToken: 'fresh-token' } }, status: 200 };
+      }
+      throw axiosError(401, { error: 'Credenciales inválidas' }, config);
+    });
+
+    await expect(client.post('/auth/login', { username: 'x', password: 'y' })).rejects.toBeTruthy();
+    expect(refreshCalls).toBe(0);
+  });
+
   it('si el refresh falla, limpia la sesión y redirige a /', async () => {
     setAccessToken('expired');
     const assignMock = vi.fn();
@@ -151,5 +186,24 @@ describe('axiosInstance (ISSUE-033: single-flight de refresh + logout controlado
     } finally {
       delete client.defaults.adapter;
     }
+  });
+
+  it('refreshSession() restaura el token y comparte el single-flight', async () => {
+    let refreshCalls = 0;
+    installAdapter((config) => {
+      if (config.url === '/auth/refresh') {
+        refreshCalls += 1;
+        return { data: { token: { accessToken: 'boot-token' } }, status: 200 };
+      }
+      return { data: {}, status: 200 };
+    });
+
+    const { refreshSession } = await import('../axiosInstance');
+    const [a, b] = await Promise.all([refreshSession(), refreshSession()]);
+
+    expect(refreshCalls).toBe(1);
+    expect(a).toBe('boot-token');
+    expect(b).toBe('boot-token');
+    expect(getAccessToken()).toBe('boot-token');
   });
 });

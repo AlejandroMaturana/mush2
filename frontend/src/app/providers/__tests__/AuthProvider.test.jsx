@@ -7,6 +7,10 @@ vi.mock('../../../features/auth/api/auth', () => ({
   logout: vi.fn(async () => ({ message: 'Sesión cerrada' })),
 }));
 
+vi.mock('../../../shared/api/axiosInstance', () => ({
+  refreshSession: vi.fn(() => Promise.resolve('restored-token')),
+}));
+
 function Consumer() {
   const { user, login, logout, getToken } = useAuth();
   return (
@@ -80,5 +84,18 @@ describe('AuthProvider (ISSUE-029: acceso en memoria + refresh por cookie httpOn
     setup();
     expect(screen.getByTestId('user').textContent).toBe('none');
     expect(screen.getByTestId('token').textContent).toBe('none');
+  });
+
+  it('restaura la sesión al arrancar si hay perfil guardado y no hay access token', async () => {
+    const { refreshSession } = await import('../../../shared/api/axiosInstance');
+    window.localStorage.setItem('mush2_user', JSON.stringify({ id: 1, username: 'operador', role: 'OPERATOR' }));
+    setup();
+    await vi.waitFor(() => expect(refreshSession).toHaveBeenCalledTimes(1));
+  });
+
+  it('no intenta refrescar la sesión si no hay perfil guardado', async () => {
+    const { refreshSession } = await import('../../../shared/api/axiosInstance');
+    setup();
+    expect(refreshSession).not.toHaveBeenCalled();
   });
 });
