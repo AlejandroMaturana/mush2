@@ -2,7 +2,7 @@ import client from '../../../shared/api/axiosInstance'
 
 export async function getAlarmStats() {
   const { data } = await client.get('/alarms/stats')
-  return data
+  return data.data ?? data
 }
 
 export async function getAlarms(params = {}) {
