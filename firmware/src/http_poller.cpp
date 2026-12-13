@@ -62,12 +62,20 @@ bool HTTPPoller::registerDevice(const char* fwVersion, const char* macAddress, c
   body += hwRevision;
   body += "\"}";
 
+  String tokenHeader;
+  if (PROVISIONING_TOKEN[0] != '\0') {
+    tokenHeader = "X-Provision-Token: ";
+    tokenHeader += PROVISIONING_TOKEN;
+    tokenHeader += "\r\n";
+  }
+
   regClient.printf("POST /api/v1/devices/register HTTP/1.1\r\n"
     "Host: %s:%u\r\n"
+    "%s"
     "Content-Type: application/json\r\n"
     "Content-Length: %u\r\n"
     "Connection: close\r\n\r\n%s",
-    host.c_str(), port, body.length(), body.c_str());
+    host.c_str(), port, tokenHeader.c_str(), body.length(), body.c_str());
 
   unsigned long deadline = millis() + 5000;
   while (!regClient.available() && millis() < deadline) {
