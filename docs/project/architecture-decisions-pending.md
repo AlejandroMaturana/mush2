@@ -229,7 +229,7 @@
 
 ### DECISION-011 — Plan de infraestructura (Render free → pago/VPS/IaC)
 
-- **Estado:** PENDING · **Origen:** DoR Readiness Review (hallazgo D7) — 2026-08-07
+- **Estado:** ANÁLISIS COMPLETADO · **Origen:** DoR Readiness Review (hallazgo D7) — 2026-08-07
 - **Tema:** el servicio corre en plan **free** de Render (`render.yaml:5` web, `render.yaml:52` DB). El plan free implica DB pausada por inactividad, pérdida de logs, sin persistencia garantizada ni backups gestionados, y limita el deployment del broker MQTT (DECISION-006) y de los backups automatizados (INF-011).
 - **Evidencia (verificada):**
   - `render.yaml:5` → `plan: free` para el servicio web.
@@ -237,12 +237,14 @@
   - INF-011: `scripts/backup-db.js` sin scheduler; runbook refiere script inexistente.
   - INF-012: hallazgo original de AUD-004 (plan free).
   - DECISION-006 (broker en contenedor) y el restore verificado de backups (ISSUE-070) dependen de un entorno estable 24/7.
-- **Opciones:**
-  - (a) Pasar a plan de pago de Render (web + DB) con volumen persistente.
-  - (b) Migrar a VPS/IaC autogestionado (costo e infra a cargo del equipo).
-  - (c) Mantener free + mitigaciones parciales (sin DB pausada no es viable para backups/broker).
-- **Recomendación del backlog:** (a) plan de pago de Render con volumen persistente y backups gestionados, mientras el broker MQTT (DECISION-006) decida su destino (contenedor en Render/Railway/Fly).
-- **Bloquea:** ISSUE-070 (INF-011 backups), ISSUE-071 (INF-012 plan free).
+- **Opciones evaluadas:**
+  - (a) **Render Paid Plan** (~$21.50/mo): migración mínima, managed DB, zero operación. **Recomendada.**
+  - (b) **Railway** (~$35/mo): usage-based, sin managed DB, migración completa.
+  - (c) **VPS/IaC** (~$9-10/mo): más barato pero operación completa a cargo del equipo.
+  - (d) **Free + mitigaciones**: no viable (DB pausada, sin persistencia).
+- **Recomendación:** (a) plan de pago de Render con volumen persistente y backups gestionados.
+- **Análisis completo:** `docs/project/decision-011-analysis.md`
+- **Bloquea:** ISSUE-070 (INF-011 backups), ISSUE-071 (INF-012 plan free), Exit Gate P1.
 
 ---
 
