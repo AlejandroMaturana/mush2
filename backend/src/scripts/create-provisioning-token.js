@@ -8,6 +8,8 @@
  * Usage:
  *   node src/scripts/create-provisioning-token.js --label "flota-1" --max-uses 1
  *   node src/scripts/create-provisioning-token.js --label "dev-a" --device-id mush2_A0F262E55CBC
+ * A device-bound token also authorizes returning that existing device's MQTT
+ * credentials from POST /devices/register for a one-time NVS refresh.
  *
  * Production requires:
  *   PROVISION_TOKEN_CREATE_SECRET=<secret> node src/scripts/create-provisioning-token.js \

@@ -45,6 +45,9 @@ const Device = sequelize.define('Device', {
 }, {
   tableName: 'devices',
   timestamps: true,
+  defaultScope: {
+    attributes: { exclude: ['mqttPassword'] },
+  },
 });
 
 export default Device;

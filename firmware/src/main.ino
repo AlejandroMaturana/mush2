@@ -278,13 +278,14 @@ void setup() {
     strncpy(sharedFwVer, ota.getVersion(), sizeof(sharedFwVer) - 1);
     strncpy(sharedHwRev, HW_REVISION, sizeof(sharedHwRev) - 1);
 
-    // ADR-028 / ISSUE-059: credenciales MQTT en NVS (fuera de RAM). Registro
-    // HTTP SOLO cuando no existen (primer aprovisionamiento) — no se re-registra
-    // en cada boot. Fallback a defaults de config.h SOLO en el primer arranque.
+    // ADR-028 / ISSUE-059: credenciales MQTT en NVS. El registro se repite
+    // solo si faltan credenciales o se configura un token de refresco de un uso.
+    // Fallback a defaults de config.h SOLO en el primer arranque.
     String nvsUser, nvsPass;
     bool hasNvs = deviceManager.loadMqttCredentials(nvsUser, nvsPass);
+    bool refreshMqttCredentials = PROVISIONING_TOKEN[0] != '\0';
 
-    if (!hasNvs) {
+    if (!hasNvs || refreshMqttCredentials) {
       char regUser[64], regPass[64];
       bool gotMqttCreds = false;
       for (int i = 0; i < 5; i++) {

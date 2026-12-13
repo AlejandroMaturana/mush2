@@ -14,6 +14,7 @@ import { derivePrimaryStatus } from '../services/cameraStatusSemantics.js';
 import MosquittoProvisioningService from '../services/mosquittoProvisioningService.js';
 import { refundProvisioningToken } from '../services/provisioningTokenService.js';
 import { normalizeLimit } from '../utils/pagination.js';
+import { getBoundMqttCredentials, toPublicDevicePayload } from '../utils/deviceApiPayload.js';
 import { createChildLogger } from '../config/pino.js';
 
 const log = createChildLogger('API');
@@ -61,7 +62,7 @@ router.get('/devices', async (req, res) => {
     const devices = await Device.findAll({ where, order: [['updatedAt', 'DESC']], limit: normalizeLimit(req.query.limit) });
     const healthByDevice = await getLatestHealthByDeviceIds(devices.map(d => d.id));
     const enriched = devices.map(d => {
-      const json = d.toJSON();
+      const json = toPublicDevicePayload(d);
       const latestHealth = healthByDevice.get(d.id);
       json.status = getStatusFromDevice(d, latestHealth);
       json.secondsSinceLastSeen = getSecondsSinceLastSeen(d);
@@ -120,7 +121,7 @@ router.get('/dashboard/summary', async (req, res) => {
     const telByDevice = aggregateLatestTelemetry(telRows?.[0] || []);
 
     const enriched = devices.map(d => {
-      const json = d.toJSON();
+      const json = toPublicDevicePayload(d);
       const latestHealth = healthByDevice.get(d.id);
       json.status = getStatusFromDevice(d, latestHealth);
       json.secondsSinceLastSeen = getSecondsSinceLastSeen(d);
@@ -178,7 +179,7 @@ router.post('/devices', async (req, res) => {
       details: { deviceId, macAddress },
     });
 
-    res.status(created ? 201 : 200).json({ data: device });
+    res.status(created ? 201 : 200).json({ data: toPublicDevicePayload(device) });
   } catch (err) {
     res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
   }
@@ -231,11 +232,19 @@ router.post('/devices/register', registerRateLimit, requireProvisioningAuth, asy
       if (firmwareVersion) updates.firmwareVersion = firmwareVersion;
       if (hwRevision) updates.hwRevision = hwRevision;
       await device.update(updates);
+
+      if (provisionToken?.deviceId === deviceId) {
+        const storedCredentials = await Device.unscoped().findOne({
+          where: { deviceId },
+          attributes: ['deviceId', 'mqttUser', 'mqttPassword'],
+        });
+        mqttCredentials = getBoundMqttCredentials(storedCredentials, provisionToken, deviceId);
+      }
     }
 
     log.info({ event: 'DEVICE_REGISTERED', deviceId, created }, `Dispositivo ${created ? 'registrado' : 'actualizado'}: ${deviceId}`);
 
-    const response = { data: device.toJSON() };
+    const response = { data: toPublicDevicePayload(device) };
     if (mqttCredentials) {
       response.mqtt = mqttCredentials;
     }
@@ -287,7 +296,7 @@ router.post('/devices/:id/claim', async (req, res) => {
       details: { deviceId: device.deviceId },
     });
 
-    res.json({ data: device, message: 'Dispositivo reclamado exitosamente' });
+    res.json({ data: toPublicDevicePayload(device), message: 'Dispositivo reclamado exitosamente' });
   } catch (err) {
     res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
   }
@@ -296,7 +305,7 @@ router.post('/devices/:id/claim', async (req, res) => {
 router.get('/devices/:id', checkDeviceAccess, async (req, res) => {
   try {
     const actuators = await Actuator.findAll({ where: { deviceId: req.device.id } });
-    const json = req.device.toJSON();
+    const json = toPublicDevicePayload(req.device);
     json.actuators = actuators;
     const latestHealth = await getLatestHealth(req.device.id);
     json.status = getStatusFromDevice(req.device, latestHealth);
@@ -331,7 +340,7 @@ router.patch('/devices/:id', checkDeviceAccess, async (req, res) => {
       });
     }
 
-    res.json(device);
+    res.json(toPublicDevicePayload(device));
   } catch (err) {
     res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
   }

@@ -121,6 +121,8 @@ BadNVNSsV4JTkZ7OQGGC0R4dU0YzV0IF3oCkE4pD2fYMHeLHt8tQhIz0Jh2dN4W
 #define BACKEND_PORT 3797
 #endif
 #ifndef PROVISIONING_TOKEN
+// Token de un uso, vinculado al deviceId, para refrescar credenciales MQTT.
+// Retirarlo de config.h después de utilizarlo.
 #define PROVISIONING_TOKEN ""
 #endif
 
