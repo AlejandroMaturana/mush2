@@ -1,10 +1,17 @@
-import { Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Suspense, createElement, isValidElement } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { useAuth } from './app/providers/AuthProvider'
 import AppShell from './layouts/AppShell/AppShell'
 import { AlarmProvider } from './app/providers/AlarmProvider'
 import { publicRoutes, protectedRoutes } from './app/routes'
 import LoadingState from './shared/components/LoadingState'
+
+// A route's `element` may be a component (lazy or function) or an already
+// built JSX element (e.g. <Navigate />, <NotFound />). Normalize both forms
+// before handing it to react-router.
+function renderRouteElement(element) {
+  return isValidElement(element) ? element : createElement(element)
+}
 
 function AppRoutes({ routes, isProtected }) {
   return (
@@ -15,14 +22,14 @@ function AppRoutes({ routes, isProtected }) {
             <Route
               key={route.path}
               path={route.path}
-              element={<route.element />}
+              element={renderRouteElement(route.element)}
             >
               {route.children.map((child) => (
                 <Route
                   key={child.path || 'index'}
                   index={child.index}
                   path={child.path}
-                  element={<child.element />}
+                  element={renderRouteElement(child.element)}
                 />
               ))}
             </Route>
@@ -30,7 +37,7 @@ function AppRoutes({ routes, isProtected }) {
             <Route
               key={route.path}
               path={route.path}
-              element={<route.element />}
+              element={renderRouteElement(route.element)}
             />
           )
         )}
