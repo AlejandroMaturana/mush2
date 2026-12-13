@@ -214,6 +214,22 @@ void mqttCommandCallback(const MqttCommandMessage* msg) {
 //  FreeRTOS Tasks — Core 1 (Control)
 // ============================================================
 
+static void delaySensorsUntil(TickType_t* lastWake, uint32_t intervalMs) {
+  const TickType_t targetWake = *lastWake + pdMS_TO_TICKS(intervalMs);
+  TickType_t refreshTicks = pdMS_TO_TICKS((TASK_WDT_TIMEOUT * 1000UL) / 2UL);
+  if (refreshTicks == 0) refreshTicks = 1;
+
+  TickType_t now = xTaskGetTickCount();
+  while ((int32_t)(targetWake - now) > 0) {
+    TickType_t remaining = targetWake - now;
+    vTaskDelay(remaining < refreshTicks ? remaining : refreshTicks);
+    esp_task_wdt_reset();
+    now = xTaskGetTickCount();
+  }
+
+  *lastWake = targetWake;
+}
+
 void taskSensors(void* pvParameters) {
   esp_err_t wdtErr = esp_task_wdt_add(NULL);
   if (wdtErr != ESP_OK) {
@@ -343,7 +359,7 @@ void taskSensors(void* pvParameters) {
     processPhotoperiod();
 
     esp_task_wdt_reset();
-    vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(currentSensorInterval));
+    delaySensorsUntil(&lastWake, currentSensorInterval);
   }
 }
 
