@@ -9,6 +9,7 @@ import { env } from '../config/env.js';
 
 const TOPIC_PREFIX = 'mush2';
 const MAX_RECONNECT_ATTEMPTS = 20;
+const RESTART_DELAY_MS = 30000;
 const log = createChildLogger('MQTT');
 
 // Single broker configuration via centralized env.js (ADR-029)
@@ -21,15 +22,31 @@ const broker = {
 
 let client = null;
 let reconnectAttempts = 0;
+let restartTimer = null;
 const connectedDevices = new Set();
 
 function cleanupClient() {
   if (!client) return;
-  client.removeAllListeners();
-  client.end(true);
+  const c = client;
   client = null;
   connectedDevices.clear();
   reconnectAttempts = 0;
+  c.removeAllListeners();
+  // Un cierre forzado puede dejar una conexión en vuelo; su 'error' llegaría
+  // sin listener y se convertiría en uncaughtException que tumba el backend.
+  c.on('error', () => {});
+  c.end(true);
+}
+
+function scheduleRestart() {
+  if (restartTimer) return;
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    if (client) return;
+    log.warn({ event: 'RESTARTING' }, 'Reintentando conexión con el broker MQTT');
+    startMqttBridge();
+  }, RESTART_DELAY_MS);
+  if (typeof restartTimer.unref === 'function') restartTimer.unref();
 }
 
 function createClient() {
@@ -134,8 +151,9 @@ function createClient() {
   c.on('reconnect', () => {
     reconnectAttempts++;
     if (reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-      log.fatal({ event: 'RECONNECT_EXHAUSTED', attempts: reconnectAttempts }, `Max reconnect attempts (${MAX_RECONNECT_ATTEMPTS}) reached — giving up`);
+      log.fatal({ event: 'RECONNECT_EXHAUSTED', attempts: reconnectAttempts }, `Max reconnect attempts (${MAX_RECONNECT_ATTEMPTS}) reached — reintentando en ${RESTART_DELAY_MS / 1000}s`);
       cleanupClient();
+      scheduleRestart();
       return;
     }
     log.warn({ event: 'RECONNECTING', attempt: reconnectAttempts, max: MAX_RECONNECT_ATTEMPTS }, `Reconnecting a ${broker.label}...`);
@@ -220,6 +238,10 @@ export function getMqttStatus() {
 }
 
 export function stopMqttBridge() {
+  if (restartTimer) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+  }
   cleanupClient();
   log.info({ event: 'STOPPED' }, 'MQTT bridge stopped');
 }
